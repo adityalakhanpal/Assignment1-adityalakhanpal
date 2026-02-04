@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Meteor Dodge</title>
+    <style>
+        body {
+            margin: 0;
+            background: rgb(73, 181, 206);
+            overflow: hidden;
+            text-align: center;
+        }
+
+        canvas {
+            display: block;
+            margin: auto;
+            background: #d5d2af;
+            border: 2px solid rgba(10, 10, 10, 0.836);
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 18px;
+            margin-top: 10px;
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="game" width="480" height="600"></canvas>
+    <button id="restartBtn">Restart</button>
+
+    <script>
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d");
+        const restartBtn = document.getElementById("restartBtn");
+
+        /* ---------- PLAYER ---------- */
+        const player = {
+            x: canvas.width / 2 - 40,
+            y: canvas.height - 40,
+            width: 80,
+            height: 20,
+            speed: 7
+        };
+
+        /* ---------- METEORS ---------- */
+        let meteors = [];
+        let meteorSpeed = 3;
+        let level = 1;
+
+        /* ---------- GAME STATE ---------- */
+        let score = 0;
+        let gameOver = false;
+
+        /* ---------- CONTROLS ---------- */
+        let keys = {};
+        document.addEventListener("keydown", e => keys[e.key] = true);
+        document.addEventListener("keyup", e => keys[e.key] = false);
+
+        /* ---------- CREATE METEOR ---------- */
+        function createMeteor() {
+            meteors.push({
+                x: Math.random() * (canvas.width - 20) + 10,
+                y: -20,
+                radius: 10
+            });
+        }
+
+        /* ---------- DRAW ---------- */
+        function drawPlayer() {
+            ctx.fillStyle = "blue";
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+        }
+
+        function drawMeteor(m) {
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+            ctx.fillStyle = "red";
+            ctx.fill();
+        }
+
+        function drawScore() {
+            ctx.fillStyle = "black";
+            ctx.font = "20px Arial";
+            ctx.fillText("Score: " + score, 10, 25);
+        }
+
+        /* ---------- UPDATE ---------- */
+        function updatePlayer() {
+            if (keys["ArrowLeft"] && player.x > 0) player.x -= player.speed;
+            if (keys["ArrowRight"] && player.x < canvas.width - player.width) player.x += player.speed;
+        }
+
+        function updateMeteors() {
+            meteors.forEach(m => m.y += meteorSpeed);
+
+            meteors = meteors.filter(m => {
+                if (m.y > canvas.height) {
+                    score++;
+                    return false;
+                }
+                return true;
+            });
+        }
+
+        /* ---------- DIFFICULTY ---------- */
+        function updateDifficulty() {
+            if (score > 60 && level === 3) {
+                meteorSpeed += 3;
+                level = 4;
+            } else if (score > 40 && level === 2) {
+                meteorSpeed += 2;
+                level = 3;
+            } else if (score > 20 && level === 1) {
+                meteorSpeed += 2;
+                level = 2;
+            }
+        }
+
+        /* ---------- COLLISION ---------- */
+        function collisionRectCircle(rect, circle) {
+            let closestX = Math.max(rect.x, Math.min(circle.x, rect.x + rect.width));
+            let closestY = Math.max(rect.y, Math.min(circle.y, rect.y + rect.height));
+
+            let dx = circle.x - closestX;
+            let dy = circle.y - closestY;
+
+            return (dx * dx + dy * dy) < (circle.radius * circle.radius);
+        }
+
+        /* ---------- GAME LOOP ---------- */
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (gameOver) {
+                ctx.fillStyle = "white";
+                ctx.font = "32px Arial";
+                ctx.fillText("GAME OVER", 130, 280);
+                ctx.font = "20px Arial";
+                ctx.fillText("Score: " + score, 180, 320);
+                restartBtn.style.display = "inline-block";
+                return;
+            }
+
+            drawPlayer();
+            drawScore();
+
+            meteors.forEach(m => {
+                drawMeteor(m);
+                if (collisionRectCircle(player, m)) gameOver = true;
+            });
+
+            updatePlayer();
+            updateMeteors();
+            updateDifficulty();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        /* ---------- SPAWN ---------- */
+        setInterval(() => {
+            if (!gameOver) createMeteor();
+        }, 700);
+
+        /* ---------- RESTART ---------- */
+        restartBtn.onclick = () => {
+            score = 0;
+            meteors = [];
+            meteorSpeed = 3;
+            level = 1;
+            gameOver = false;
+            player.x = canvas.width / 2 - 40;
+            restartBtn.style.display = "none";
+            gameLoop();
+        };
+
+        gameLoop();
+    </script>
+</body>
+</html>
